@@ -1,18 +1,19 @@
 import { useState, useEffect } from 'react';
 import './IntentForm.css';
+import TenantMultiSelect from '../shared/TenantMultiSelect';
 import type {
   IntentResponse,
   CreateDefaultIntentRequest,
-  CreateClientIntentRequest,
+  CreateTenantIntentRequest,
   UpdateIntentRequest,
 } from '@/types/intents';
 
-type IntentType = 'default' | 'client';
+type IntentType = 'default' | 'tenant';
 
 interface IntentFormProps {
   intent?: IntentResponse;
   onSubmit: (
-    data: CreateDefaultIntentRequest | CreateClientIntentRequest | UpdateIntentRequest,
+    data: CreateDefaultIntentRequest | CreateTenantIntentRequest | UpdateIntentRequest,
     type?: IntentType
   ) => Promise<void>;
   onCancel: () => void;
@@ -23,18 +24,14 @@ const IntentForm = ({ intent, onSubmit, onCancel }: IntentFormProps) => {
   const [currentStep, setCurrentStep] = useState(1);
   const totalSteps = isEditing ? 1 : 2;
   const [intentType, setIntentType] = useState<IntentType>('default');
-  const [clientId, setClientId] = useState('');
+  const [tenantIds, setTenantIds] = useState<string[]>([]);
   const [label, setLabel] = useState(intent?.label || '');
   const [description, setDescription] = useState(intent?.description || '');
   const [status, setStatus] = useState<'ACTIVE' | 'INACTIVE' | 'SUGGESTED'>(
     intent?.status || 'ACTIVE'
   );
-  const [synonyms, setSynonyms] = useState<string[]>(intent?.synonyms || []);
   const [synonymsInput, setSynonymsInput] = useState(
     intent?.synonyms?.join(', ') || ''
-  );
-  const [examplePhrases, setExamplePhrases] = useState<string[]>(
-    intent?.examplePhrases || []
   );
   const [examplePhrasesInput, setExamplePhrasesInput] = useState(
     intent?.examplePhrases?.join('\n') || ''
@@ -47,23 +44,21 @@ const IntentForm = ({ intent, onSubmit, onCancel }: IntentFormProps) => {
       setLabel(intent.label);
       setDescription(intent.description);
       setStatus(intent.status);
-      setSynonyms(intent.synonyms || []);
       setSynonymsInput(intent.synonyms?.join(', ') || '');
-      setExamplePhrases(intent.examplePhrases || []);
       setExamplePhrasesInput(intent.examplePhrases?.join('\n') || '');
-      setIntentType(intent.isDefault ? 'default' : 'client');
+      setIntentType(intent.isDefault ? 'default' : 'tenant');
+      // Carrega tenantIds da intent (pode ser array vazio para default)
+      setTenantIds(intent.tenantIds || []);
       setCurrentStep(1);
     } else {
       // Reset form when creating new
       setCurrentStep(1);
       setIntentType('default');
-      setClientId('');
+      setTenantIds([]);
       setLabel('');
       setDescription('');
       setStatus('ACTIVE');
-      setSynonyms([]);
       setSynonymsInput('');
-      setExamplePhrases([]);
       setExamplePhrasesInput('');
       setErrors({});
     }
@@ -86,8 +81,8 @@ const IntentForm = ({ intent, onSubmit, onCancel }: IntentFormProps) => {
   const validateStep1 = (): boolean => {
     const newErrors: Record<string, string> = {};
 
-    if (!isEditing && intentType === 'client' && !clientId.trim()) {
-      newErrors.clientId = 'Client ID é obrigatório para intenções específicas';
+    if (!isEditing && intentType === 'tenant' && tenantIds.length === 0) {
+      newErrors.tenantIds = 'Selecione pelo menos um tenant para intenções específicas';
     }
 
     if (!label.trim()) {
@@ -150,6 +145,14 @@ const IntentForm = ({ intent, onSubmit, onCancel }: IntentFormProps) => {
         if (JSON.stringify(parsedExamplePhrases) !== JSON.stringify(intent.examplePhrases)) {
           updateData.examplePhrases = parsedExamplePhrases;
         }
+        // Atualiza tenantIds se a intent não for default e os IDs mudaram
+        if (!intent.isDefault) {
+          const currentTenantIds = intent.tenantIds || [];
+          const tenantIdsChanged = JSON.stringify([...currentTenantIds].sort()) !== JSON.stringify([...tenantIds].sort());
+          if (tenantIdsChanged) {
+            updateData.tenantIds = tenantIds;
+          }
+        }
         await onSubmit(updateData);
       } else {
         const parsedSynonyms = parseSynonyms(synonymsInput);
@@ -165,15 +168,21 @@ const IntentForm = ({ intent, onSubmit, onCancel }: IntentFormProps) => {
           };
           await onSubmit(createData, 'default');
         } else {
-          const createData: CreateClientIntentRequest = {
-            clientId: clientId.trim(),
+          if (intentType === 'tenant' && tenantIds.length === 0) {
+            setErrors((prev) => ({ ...prev, tenantIds: 'Selecione pelo menos um tenant' }));
+            setSubmitting(false);
+            return;
+          }
+          
+          const createData: CreateTenantIntentRequest = {
+            tenantIds: tenantIds, // Array obrigatório - já validado acima
             label: label.trim(),
             description: description.trim(),
             status: status as 'ACTIVE' | 'SUGGESTED',
             synonyms: parsedSynonyms.length > 0 ? parsedSynonyms : undefined,
             examplePhrases: parsedExamplePhrases.length > 0 ? parsedExamplePhrases : undefined,
           };
-          await onSubmit(createData, 'client');
+          await onSubmit(createData, 'tenant');
         }
       }
     } catch (err) {
@@ -244,38 +253,41 @@ const IntentForm = ({ intent, onSubmit, onCancel }: IntentFormProps) => {
                       <input
                         type="radio"
                         name="intentType"
-                        value="client"
-                        checked={intentType === 'client'}
+                        value="tenant"
+                        checked={intentType === 'tenant'}
                         onChange={(e) => setIntentType(e.target.value as IntentType)}
                       />
-                      <span>Específica de Cliente</span>
+                      <span>Específica de Tenant</span>
                     </label>
                   </div>
                   <span className="form-hint">
-                    Intenções default são compartilhadas entre todos os clientes. Intenções
-                    específicas são apenas para um cliente.
+                    Intenções default são compartilhadas entre todos os tenants. Intenções
+                    específicas são apenas para um tenant.
                   </span>
                 </div>
               )}
 
-              {!isEditing && intentType === 'client' && (
-                <div className="form-group">
-                  <label className="form-label">
-                    Client ID <span className="required">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    className={`form-input ${errors.clientId ? 'error' : ''}`}
-                    value={clientId}
-                    onChange={(e) => {
-                      setClientId(e.target.value);
-                      if (errors.clientId) {
-                        setErrors((prev) => ({ ...prev, clientId: '' }));
+              {intentType === 'tenant' && (
+                <div className="form-group form-group-full">
+                  <TenantMultiSelect
+                    selectedTenantIds={tenantIds}
+                    onChange={(ids) => {
+                      setTenantIds(ids);
+                      if (errors.tenantIds) {
+                        setErrors((prev) => ({ ...prev, tenantIds: '' }));
                       }
                     }}
-                    placeholder="Digite o Client ID"
+                    placeholder="Selecione um ou mais tenants"
+                    required={!isEditing}
+                    disabled={submitting}
+                    error={errors.tenantIds}
+                    label="Tenants"
                   />
-                  {errors.clientId && <span className="error-message">{errors.clientId}</span>}
+                  <span className="form-hint">
+                    {isEditing 
+                      ? 'Atualize os tenants vinculados a esta intenção. Você pode buscar digitando o nome, ID ou descrição do tenant.'
+                      : 'Selecione um ou mais tenants para vincular esta intenção. Você pode buscar digitando o nome, ID ou descrição do tenant.'}
+                  </span>
                 </div>
               )}
 
@@ -298,7 +310,7 @@ const IntentForm = ({ intent, onSubmit, onCancel }: IntentFormProps) => {
                 {errors.label && <span className="error-message">{errors.label}</span>}
                 {!isEditing && (
                   <span className="form-hint">
-                    O label deve ser único globalmente (não mais por cliente)
+                    O label deve ser único globalmente (não mais por tenant)
                   </span>
                 )}
               </div>

@@ -1,26 +1,25 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import path from 'path'
 
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
-      '@/components': path.resolve(__dirname, './src/components'),
-      '@/hooks': path.resolve(__dirname, './src/hooks'),
-      '@/services': path.resolve(__dirname, './src/services'),
-      '@/types': path.resolve(__dirname, './src/types'),
-      '@/utils': path.resolve(__dirname, './src/utils'),
+      '@': '/src',
+      '@/components': '/src/components',
+      '@/hooks': '/src/hooks',
+      '@/services': '/src/services',
+      '@/types': '/src/types',
+      '@/utils': '/src/utils',
     },
   },
   server: {
-    port: 3000,
+    port: 3011,
     open: true,
     hmr: {
-      overlay: true, // Mostra erros sobrepostos no navegador
-      port: 3000,
+      overlay: true, // Mßostra erros sobrepostos no navegador
+      port: 3011,
     },
     watch: {
       usePolling: false, // Use polling apenas se necessário (para alguns sistemas de arquivos)

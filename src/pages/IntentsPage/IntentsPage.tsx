@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useIntents } from '@/hooks/useIntents';
+import { useTenants } from '@/hooks/useTenants';
 import { useToast } from '@/hooks/useToast';
 import IntentFilters from '@/components/intents/IntentFilters';
 import IntentList from '@/components/intents/IntentList';
@@ -10,17 +11,17 @@ import ConfirmDialog from '@/components/shared/ConfirmDialog';
 import type {
   IntentResponse,
   CreateDefaultIntentRequest,
-  CreateClientIntentRequest,
+  CreateTenantIntentRequest,
   UpdateIntentRequest,
   LinkIntentRequest,
   ExcludeIntentRequest,
 } from '@/types/intents';
 type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE' | 'SUGGESTED';
 type SortField = 'createdAt' | 'label' | 'status';
-type IntentType = 'default' | 'client';
+type IntentType = 'default' | 'tenant';
 import './IntentsPage.css';
 
-type ViewMode = 'byClient' | 'all';
+type ViewMode = 'byTenant' | 'all';
 
 const IntentsPage = () => {
   const [showForm, setShowForm] = useState(false);
@@ -28,7 +29,7 @@ const IntentsPage = () => {
   const [viewingIntent, setViewingIntent] = useState<IntentResponse | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<IntentResponse | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>('all');
-  const [clientId, setClientId] = useState('');
+  const [tenantId, setTenantId] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortField, setSortField] = useState<SortField>('createdAt');
@@ -41,12 +42,13 @@ const IntentsPage = () => {
     error,
     fetchIntents,
     createDefaultIntent,
-    createClientIntent,
+    createTenantIntent,
     updateIntent,
     deleteIntent,
-    linkIntentToClient,
-    excludeIntentFromClient,
+    linkIntentToTenant,
+    excludeIntentFromTenant,
   } = useIntents();
+  const { getTenantName } = useTenants();
 
   useEffect(() => {
     if (!showForm && !editingIntent && !viewingIntent) {
@@ -55,10 +57,22 @@ const IntentsPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Recarrega intents quando o tenantId ou viewMode mudar (apenas quando não está em formulário/detalhes)
+  useEffect(() => {
+    if (!showForm && !editingIntent && !viewingIntent) {
+      if (viewMode === 'byTenant' && tenantId.trim()) {
+        loadIntents();
+      } else if (viewMode === 'all') {
+        loadIntents();
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantId, viewMode]);
+
   const loadIntents = async () => {
     try {
-      if (viewMode === 'byClient' && clientId.trim()) {
-        await fetchIntents(clientId.trim());
+      if (viewMode === 'byTenant' && tenantId.trim()) {
+        await fetchIntents(tenantId.trim());
       } else {
         await fetchIntents();
       }
@@ -68,8 +82,8 @@ const IntentsPage = () => {
   };
 
   const handleApplyFilters = () => {
-    if (viewMode === 'byClient' && !clientId.trim()) {
-      showError('Client ID é obrigatório no modo "Por Cliente"');
+    if (viewMode === 'byTenant' && !tenantId.trim()) {
+      showError('Tenant ID é obrigatório no modo "Por Tenant"');
       return;
     }
     loadIntents();
@@ -77,7 +91,7 @@ const IntentsPage = () => {
 
   const handleClearFilters = () => {
     setViewMode('all');
-    setClientId('');
+    setTenantId('');
     setStatusFilter('ALL');
     setSearchQuery('');
     loadIntents();
@@ -93,14 +107,14 @@ const IntentsPage = () => {
   };
 
   const handleCreate = async (
-    data: CreateDefaultIntentRequest | CreateClientIntentRequest | UpdateIntentRequest,
+    data: CreateDefaultIntentRequest | CreateTenantIntentRequest | UpdateIntentRequest,
     type?: IntentType
   ) => {
     try {
       if (type === 'default') {
         await createDefaultIntent(data as CreateDefaultIntentRequest);
-      } else if (type === 'client') {
-        await createClientIntent(data as CreateClientIntentRequest);
+      } else if (type === 'tenant') {
+        await createTenantIntent(data as CreateTenantIntentRequest);
       }
       success('Intenção criada com sucesso!');
       setShowForm(false);
@@ -116,7 +130,7 @@ const IntentsPage = () => {
   };
 
   const handleUpdate = async (
-    data: CreateDefaultIntentRequest | CreateClientIntentRequest | UpdateIntentRequest
+    data: CreateDefaultIntentRequest | CreateTenantIntentRequest | UpdateIntentRequest
   ) => {
     if (!editingIntent) return;
 
@@ -168,9 +182,10 @@ const IntentsPage = () => {
 
   const handleLink = async (intentId: string, data: LinkIntentRequest) => {
     try {
-      await linkIntentToClient(intentId, data);
+      await linkIntentToTenant(intentId, data);
       await loadIntents();
-      success(`Intenção vinculada ao cliente ${data.clientId} com sucesso!`);
+      const tenantName = getTenantName(data.tenantId);
+      success(`Intenção vinculada ao tenant "${tenantName}" com sucesso!`);
     } catch (err) {
       showError(
         `Erro ao vincular intenção: ${err instanceof Error ? err.message : 'Erro desconhecido'}`
@@ -180,9 +195,10 @@ const IntentsPage = () => {
 
   const handleExclude = async (intentId: string, data: ExcludeIntentRequest) => {
     try {
-      await excludeIntentFromClient(intentId, data);
+      await excludeIntentFromTenant(intentId, data);
       await loadIntents();
-      success(`Intenção excluída do cliente ${data.clientId} com sucesso!`);
+      const tenantName = getTenantName(data.tenantId);
+      success(`Intenção excluída do tenant "${tenantName}" com sucesso!`);
     } catch (err) {
       showError(
         `Erro ao excluir intenção: ${err instanceof Error ? err.message : 'Erro desconhecido'}`
@@ -205,10 +221,20 @@ const IntentsPage = () => {
     );
   }
 
+  const selectedTenantName = tenantId ? getTenantName(tenantId) : null;
+
   return (
     <div className="intents-page">
       <div className="intents-page-header">
-        <h1>Gerenciamento de Intenções</h1>
+        <div className="header-title-section">
+          <h1>Gerenciamento de Intenções</h1>
+          {viewMode === 'byTenant' && selectedTenantName && tenantId && (
+            <div className="tenant-badge-header">
+              <span className="tenant-badge-label">Tenant:</span>
+              <span className="tenant-badge-name">{selectedTenantName}</span>
+            </div>
+          )}
+        </div>
         <button onClick={() => setShowForm(true)} className="btn-create">
           + Nova Intenção
         </button>
@@ -216,11 +242,11 @@ const IntentsPage = () => {
 
       <IntentFilters
         viewMode={viewMode}
-        clientId={clientId}
+        tenantId={tenantId}
         statusFilter={statusFilter}
         searchQuery={searchQuery}
         onViewModeChange={setViewMode}
-        onClientIdChange={setClientId}
+        onTenantIdChange={setTenantId}
         onStatusFilterChange={setStatusFilter}
         onSearchChange={setSearchQuery}
         onApply={handleApplyFilters}
@@ -232,7 +258,7 @@ const IntentsPage = () => {
         loading={loading}
         error={error}
         viewMode={viewMode}
-        clientId={clientId}
+        tenantId={tenantId}
         statusFilter={statusFilter}
         searchQuery={searchQuery}
         sortField={sortField}
@@ -242,10 +268,22 @@ const IntentsPage = () => {
         onDelete={handleDeleteClick}
         onSort={handleSort}
       />
+      
+      {viewMode === 'byTenant' && tenantId && intents.length === 0 && !loading && (
+        <div className="empty-state">
+          <div className="empty-state-icon">📭</div>
+          <h3>Nenhuma intenção encontrada</h3>
+          <p>Não há intenções para o tenant <strong>{getTenantName(tenantId)}</strong>.</p>
+          <button onClick={() => setShowForm(true)} className="btn-create-empty">
+            + Criar Nova Intenção
+          </button>
+        </div>
+      )}
 
       {viewingIntent && (
         <IntentDetail
           intent={viewingIntent}
+          currentTenantId={viewMode === 'byTenant' ? tenantId : undefined}
           onClose={() => setViewingIntent(null)}
           onEdit={() => handleEdit(viewingIntent)}
           onDelete={() => handleDeleteClick(viewingIntent)}

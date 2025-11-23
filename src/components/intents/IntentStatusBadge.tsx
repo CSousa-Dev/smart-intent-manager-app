@@ -47,3 +47,4 @@ const IntentStatusBadge = ({ status }: IntentStatusBadgeProps) => {
 
 export default IntentStatusBadge;
 
+

@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import './IntentList.css';
 import IntentTable from './IntentTable';
+import { useTenants } from '@/hooks/useTenants';
 import type { IntentResponse } from '@/types/intents';
 
-type ViewMode = 'byClient' | 'all';
+type ViewMode = 'byTenant' | 'all';
 type StatusFilter = 'ALL' | IntentResponse['status'];
 export type SortField = 'createdAt' | 'label' | 'status';
 
@@ -12,7 +13,7 @@ interface IntentListProps {
   loading?: boolean;
   error?: Error | null;
   viewMode: ViewMode;
-  clientId: string;
+  tenantId: string;
   statusFilter: StatusFilter;
   searchQuery: string;
   sortField: SortField;
@@ -28,7 +29,7 @@ const IntentList = ({
   loading = false,
   error,
   viewMode,
-  clientId,
+  tenantId,
   statusFilter,
   searchQuery,
   sortField,
@@ -38,6 +39,8 @@ const IntentList = ({
   onDelete,
   onSort,
 }: IntentListProps) => {
+  const { getTenantName } = useTenants();
+  
   const filteredIntents = useMemo(() => {
     let filtered = [...intents];
 
@@ -67,10 +70,20 @@ const IntentList = ({
     );
   }
 
+  const tenantName = viewMode === 'byTenant' && tenantId ? getTenantName(tenantId) : null;
+
   return (
     <div className="intent-list">
       <div className="intent-list-header">
-        <h3>Intenções</h3>
+        <div className="intent-list-title-section">
+          <h3>Intenções</h3>
+          {tenantName && (
+            <span className="intent-list-tenant-badge">
+              <span className="tenant-badge-icon">🏢</span>
+              <span className="tenant-badge-text">{tenantName}</span>
+            </span>
+          )}
+        </div>
         <span className="intent-count">
           {filteredIntents.length} {filteredIntents.length === 1 ? 'intenção' : 'intenções'}
         </span>
@@ -79,6 +92,7 @@ const IntentList = ({
       <IntentTable
         intents={filteredIntents}
         loading={loading}
+        currentTenantId={viewMode === 'byTenant' ? tenantId : undefined}
         onView={onView}
         onEdit={onEdit}
         onDelete={onDelete}

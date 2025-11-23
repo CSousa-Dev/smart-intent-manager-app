@@ -3,7 +3,7 @@ import { intentsService } from '@/services/intents';
 import type {
   IntentResponse,
   CreateDefaultIntentRequest,
-  CreateClientIntentRequest,
+  CreateTenantIntentRequest,
   UpdateIntentRequest,
   LinkIntentRequest,
   ExcludeIntentRequest,
@@ -14,12 +14,12 @@ export const useIntents = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
-  const fetchIntents = useCallback(async (clientId?: string) => {
+  const fetchIntents = useCallback(async (tenantId?: string) => {
     setLoading(true);
     setError(null);
     try {
-      const data = clientId
-        ? await intentsService.listIntentsByClient(clientId)
+      const data = tenantId
+        ? await intentsService.listIntentsByTenant(tenantId)
         : await intentsService.listAllIntents();
       setIntents(data);
     } catch (err) {
@@ -62,11 +62,11 @@ export const useIntents = () => {
     }
   }, []);
 
-  const createClientIntent = useCallback(async (data: CreateClientIntentRequest) => {
+  const createTenantIntent = useCallback(async (data: CreateTenantIntentRequest) => {
     setLoading(true);
     setError(null);
     try {
-      const newIntent = await intentsService.createClientIntent(data);
+      const newIntent = await intentsService.createTenantIntent(data);
       setIntents((prev) => [newIntent, ...prev]);
       return newIntent;
     } catch (err) {
@@ -111,12 +111,12 @@ export const useIntents = () => {
     }
   }, []);
 
-  const linkIntentToClient = useCallback(async (intentId: string, data: LinkIntentRequest) => {
+  const linkIntentToTenant = useCallback(async (intentId: string, data: LinkIntentRequest) => {
     setLoading(true);
     setError(null);
     try {
-      await intentsService.linkIntentToClient(intentId, data);
-      await fetchIntents(data.clientId);
+      await intentsService.linkIntentToTenant(intentId, data);
+      await fetchIntents(data.tenantId);
     } catch (err) {
       const error = err instanceof Error ? err : new Error('Erro desconhecido');
       setError(error);
@@ -126,12 +126,12 @@ export const useIntents = () => {
     }
   }, [fetchIntents]);
 
-  const excludeIntentFromClient = useCallback(async (intentId: string, data: ExcludeIntentRequest) => {
+  const excludeIntentFromTenant = useCallback(async (intentId: string, data: ExcludeIntentRequest) => {
     setLoading(true);
     setError(null);
     try {
-      await intentsService.excludeIntentFromClient(intentId, data);
-      await fetchIntents(data.clientId);
+      await intentsService.excludeIntentFromTenant(intentId, data);
+      await fetchIntents(data.tenantId);
     } catch (err) {
       const error = err instanceof Error ? err : new Error('Erro desconhecido');
       setError(error);
@@ -148,11 +148,11 @@ export const useIntents = () => {
     fetchIntents,
     fetchDefaultIntents,
     createDefaultIntent,
-    createClientIntent,
+    createTenantIntent,
     updateIntent,
     deleteIntent,
-    linkIntentToClient,
-    excludeIntentFromClient,
+    linkIntentToTenant,
+    excludeIntentFromTenant,
   };
 };
 

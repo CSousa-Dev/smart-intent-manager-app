@@ -2,7 +2,7 @@ import { api } from './api';
 import type {
   Intent,
   CreateDefaultIntentRequest,
-  CreateClientIntentRequest,
+  CreateTenantIntentRequest,
   UpdateIntentRequest,
   IntentResponse,
   ListIntentsResponse,
@@ -24,12 +24,12 @@ export const intentsService = {
   },
 
   /**
-   * Criar uma intenção específica de cliente
+   * Criar uma intenção específica de tenant
    */
-  async createClientIntent(data: CreateClientIntentRequest): Promise<IntentResponse> {
-    const response = await api.post<IntentResponse>('/intent/client', data);
+  async createTenantIntent(data: CreateTenantIntentRequest): Promise<IntentResponse> {
+    const response = await api.post<IntentResponse>('/intent/tenant', data);
     if (!response.success || !response.data) {
-      throw new Error(response.error?.message || 'Erro ao criar intenção de cliente');
+      throw new Error(response.error?.message || 'Erro ao criar intenção de tenant');
     }
     return response.data;
   },
@@ -67,14 +67,29 @@ export const intentsService = {
   },
 
   /**
-   * Listar intenções por cliente
+   * Listar intenções por tenant
    */
-  async listIntentsByClient(clientId: string): Promise<IntentResponse[]> {
-    const response = await api.get<ListIntentsResponse>(`/intent?clientId=${encodeURIComponent(clientId)}`);
+  async listIntentsByTenant(tenantId: string): Promise<IntentResponse[]> {
+    const response = await api.get<ListIntentsResponse>(`/intent?tenantId=${encodeURIComponent(tenantId)}`);
     if (!response.success || !response.data) {
       throw new Error(response.error?.message || 'Erro ao listar intenções');
     }
-    return response.data.items;
+    // Garante que tenantIds existe e está no formato correto
+    return response.data.items.map((item) => {
+      // Se a intent não tem tenantIds mas tem tenantId (deprecated), converte para array
+      if (!item.tenantIds && item.tenantId) {
+        return { ...item, tenantIds: [item.tenantId] };
+      }
+      // Se não tem tenantIds nem tenantId mas não é default, adiciona o tenantId do filtro
+      if (!item.isDefault && (!item.tenantIds || item.tenantIds.length === 0) && !item.tenantId) {
+        return { ...item, tenantIds: [tenantId] };
+      }
+      // Garante que tenantIds sempre existe (mesmo que seja array vazio)
+      if (!item.tenantIds) {
+        return { ...item, tenantIds: [] };
+      }
+      return item;
+    });
   },
 
   /**
@@ -85,7 +100,18 @@ export const intentsService = {
     if (!response.success || !response.data) {
       throw new Error(response.error?.message || 'Erro ao listar intenções');
     }
-    return response.data.items;
+    // Garante que tenantIds existe e está no formato correto
+    return response.data.items.map((item) => {
+      // Se a intent não tem tenantIds mas tem tenantId (deprecated), converte para array
+      if (!item.tenantIds && item.tenantId) {
+        return { ...item, tenantIds: [item.tenantId] };
+      }
+      // Garante que tenantIds sempre existe (mesmo que seja array vazio)
+      if (!item.tenantIds) {
+        return { ...item, tenantIds: [] };
+      }
+      return item;
+    });
   },
 
   /**
@@ -100,22 +126,22 @@ export const intentsService = {
   },
 
   /**
-   * Vincular intenção default a um cliente
+   * Vincular intenção default a um tenant
    */
-  async linkIntentToClient(intentId: string, data: LinkIntentRequest): Promise<void> {
+  async linkIntentToTenant(intentId: string, data: LinkIntentRequest): Promise<void> {
     const response = await api.post<{ message: string }>(`/intent/${intentId}/link`, data);
     if (!response.success) {
-      throw new Error(response.error?.message || 'Erro ao vincular intenção ao cliente');
+      throw new Error(response.error?.message || 'Erro ao vincular intenção ao tenant');
     }
   },
 
   /**
-   * Excluir intenção default de um cliente
+   * Excluir intenção default de um tenant
    */
-  async excludeIntentFromClient(intentId: string, data: ExcludeIntentRequest): Promise<void> {
+  async excludeIntentFromTenant(intentId: string, data: ExcludeIntentRequest): Promise<void> {
     const response = await api.post<{ message: string }>(`/intent/${intentId}/exclude`, data);
     if (!response.success) {
-      throw new Error(response.error?.message || 'Erro ao excluir intenção do cliente');
+      throw new Error(response.error?.message || 'Erro ao excluir intenção do tenant');
     }
   },
 };

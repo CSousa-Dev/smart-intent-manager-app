@@ -53,3 +53,4 @@ const Toast = ({ toast, onClose }: ToastProps) => {
 
 export default Toast;
 
+

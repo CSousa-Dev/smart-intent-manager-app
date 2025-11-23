@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import './LinkExcludeIntent.css';
+import TenantMultiSelect from '../shared/TenantMultiSelect';
 import type { LinkIntentRequest, ExcludeIntentRequest } from '@/types/intents';
 
 interface LinkExcludeIntentProps {
@@ -17,7 +18,7 @@ const LinkExcludeIntent = ({
   onExclude,
   onCancel,
 }: LinkExcludeIntentProps) => {
-  const [clientId, setClientId] = useState('');
+  const [tenantIds, setTenantIds] = useState<string[]>([]);
   const [action, setAction] = useState<'link' | 'exclude'>('link');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>('');
@@ -30,19 +31,22 @@ const LinkExcludeIntent = ({
     e.preventDefault();
     setError('');
 
-    if (!clientId.trim()) {
-      setError('Client ID é obrigatório');
+    if (tenantIds.length === 0) {
+      setError('Selecione pelo menos um tenant');
       return;
     }
 
     setSubmitting(true);
     try {
-      if (action === 'link') {
-        await onLink({ clientId: clientId.trim() });
-      } else {
-        await onExclude({ clientId: clientId.trim() });
+      // Processa cada tenant individualmente
+      for (const tenantId of tenantIds) {
+        if (action === 'link') {
+          await onLink({ tenantId });
+        } else {
+          await onExclude({ tenantId });
+        }
       }
-      setClientId('');
+      setTenantIds([]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao processar ação');
     } finally {
@@ -53,7 +57,7 @@ const LinkExcludeIntent = ({
   return (
     <div className="link-exclude-intent">
       <div className="link-exclude-header">
-        <h3>Gerenciar Acesso do Cliente</h3>
+        <h3>Gerenciar Acesso do Tenant</h3>
         <button className="btn-close" onClick={onCancel}>
           ×
         </button>
@@ -86,27 +90,29 @@ const LinkExcludeIntent = ({
           </div>
           <span className="form-hint">
             {action === 'link'
-              ? 'Vincular esta intenção default a um cliente específico'
-              : 'Excluir esta intenção default de um cliente específico'}
+              ? 'Vincular esta intenção default a um tenant específico'
+              : 'Excluir esta intenção default de um tenant específico'}
           </span>
         </div>
 
         <div className="form-group">
-          <label className="form-label">
-            Client ID <span className="required">*</span>
-          </label>
-          <input
-            type="text"
-            className={`form-input ${error ? 'error' : ''}`}
-            value={clientId}
-            onChange={(e) => {
-              setClientId(e.target.value);
+          <TenantMultiSelect
+            selectedTenantIds={tenantIds}
+            onChange={(ids) => {
+              setTenantIds(ids);
               setError('');
             }}
-            placeholder="Digite o Client ID"
+            placeholder={action === 'link' ? 'Selecione um ou mais tenants para vincular' : 'Selecione um ou mais tenants para excluir'}
+            required
             disabled={submitting}
+            error={error}
+            label="Tenants"
           />
-          {error && <span className="error-message">{error}</span>}
+          <span className="form-hint">
+            {action === 'link'
+              ? 'Selecione um ou mais tenants para vincular esta intenção default. Você pode buscar digitando o nome, ID ou descrição.'
+              : 'Selecione um ou mais tenants para excluir esta intenção default. Você pode buscar digitando o nome, ID ou descrição.'}
+          </span>
         </div>
 
         <div className="form-actions">
@@ -116,7 +122,7 @@ const LinkExcludeIntent = ({
           <button
             type="submit"
             className={`btn-submit btn-${action}`}
-            disabled={submitting || !clientId.trim()}
+            disabled={submitting || tenantIds.length === 0}
           >
             {submitting ? 'Processando...' : action === 'link' ? 'Vincular' : 'Excluir'}
           </button>
@@ -127,4 +133,5 @@ const LinkExcludeIntent = ({
 };
 
 export default LinkExcludeIntent;
+
 

@@ -20,8 +20,8 @@ export interface CreateDefaultIntentRequest {
   examplePhrases?: string[];
 }
 
-export interface CreateClientIntentRequest {
-  clientId: string;
+export interface CreateTenantIntentRequest {
+  tenantIds: string[]; // Array de IDs dos tenants (obrigatório)
   label: string;
   description: string;
   status: 'ACTIVE' | 'SUGGESTED';
@@ -35,19 +35,22 @@ export interface UpdateIntentRequest {
   status?: 'ACTIVE' | 'INACTIVE' | 'SUGGESTED';
   synonyms?: string[];
   examplePhrases?: string[];
+  tenantIds?: string[]; // Campo opcional para atualizar vínculos com tenants
 }
 
 export interface LinkIntentRequest {
-  clientId: string;
+  tenantId: string;
 }
 
 export interface ExcludeIntentRequest {
-  clientId: string;
+  tenantId: string;
 }
 
 // Response Types
 export interface IntentResponse {
   id: string;
+  tenantId?: string; // DEPRECATED: Usar tenantIds. Mantido para compatibilidade temporária
+  tenantIds: string[]; // Array de IDs dos tenants vinculados (vazio para intents default)
   label: string;
   description: string;
   status: 'ACTIVE' | 'INACTIVE' | 'SUGGESTED';

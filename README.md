@@ -162,3 +162,4 @@ function MyComponent() {
 
 Este é um template interno para uso nos módulos do Smart Chat.
 
+

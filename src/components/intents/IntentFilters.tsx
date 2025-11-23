@@ -1,17 +1,18 @@
-import { useState } from 'react';
+import React from 'react';
 import './IntentFilters.css';
+import TenantSelect from '../shared/TenantSelect';
 import type { IntentResponse } from '@/types/intents';
 
-type ViewMode = 'byClient' | 'all';
+type ViewMode = 'byTenant' | 'all';
 export type StatusFilter = 'ALL' | IntentResponse['status'];
 
 interface IntentFiltersProps {
   viewMode: ViewMode;
-  clientId: string;
+  tenantId: string;
   statusFilter: StatusFilter;
   searchQuery: string;
   onViewModeChange: (mode: ViewMode) => void;
-  onClientIdChange: (clientId: string) => void;
+  onTenantIdChange: (tenantId: string) => void;
   onStatusFilterChange: (status: StatusFilter) => void;
   onSearchChange: (query: string) => void;
   onApply: () => void;
@@ -20,17 +21,17 @@ interface IntentFiltersProps {
 
 const IntentFilters = ({
   viewMode,
-  clientId,
+  tenantId,
   statusFilter,
   searchQuery,
   onViewModeChange,
-  onClientIdChange,
+  onTenantIdChange,
   onStatusFilterChange,
   onSearchChange,
   onApply,
   onClear,
 }: IntentFiltersProps) => {
-  const hasFilters = viewMode === 'byClient' || statusFilter !== 'ALL' || searchQuery.length > 0;
+  const hasFilters = viewMode === 'byTenant' || statusFilter !== 'ALL' || searchQuery.length > 0;
 
   return (
     <div className="intent-filters">
@@ -39,10 +40,10 @@ const IntentFilters = ({
           <label className="filter-label">Modo de Visualização</label>
           <div className="toggle-buttons">
             <button
-              className={`toggle-btn ${viewMode === 'byClient' ? 'active' : ''}`}
-              onClick={() => onViewModeChange('byClient')}
+              className={`toggle-btn ${viewMode === 'byTenant' ? 'active' : ''}`}
+              onClick={() => onViewModeChange('byTenant')}
             >
-              Por Cliente
+              Por Tenant
             </button>
             <button
               className={`toggle-btn ${viewMode === 'all' ? 'active' : ''}`}
@@ -53,15 +54,17 @@ const IntentFilters = ({
           </div>
         </div>
 
-        {viewMode === 'byClient' && (
+        {viewMode === 'byTenant' && (
           <div className="filter-group">
-            <label className="filter-label">Client ID *</label>
-            <input
-              type="text"
-              className="filter-input"
-              placeholder="Digite o Client ID"
-              value={clientId}
-              onChange={(e) => onClientIdChange(e.target.value)}
+            <TenantSelect
+              selectedTenantId={tenantId}
+              onChange={(id) => {
+                onTenantIdChange(id);
+              }}
+              placeholder="Selecione um tenant para filtrar"
+              required
+              onApply={onApply}
+              label="Tenant"
             />
           </div>
         )}
