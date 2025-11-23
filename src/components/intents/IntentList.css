@@ -1,0 +1,44 @@
+.intent-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.intent-list > .intent-table-container {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.intent-list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+  padding: 0 0.5rem;
+}
+
+.intent-list-header h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  color: var(--text-primary);
+}
+
+.intent-count {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.intent-list-error {
+  padding: 2rem;
+  text-align: center;
+}
+
+.error-message {
+  color: var(--error);
+  font-size: 1rem;
+}
+
